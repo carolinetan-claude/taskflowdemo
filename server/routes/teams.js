@@ -10,6 +10,25 @@ router.get('/', (req, res) => {
   res.json(members);
 });
 
+// GET /api/team/workload — active task counts per member, grouped by priority
+router.get('/workload', (req, res) => {
+  const db = getDb();
+  const members = db.prepare(`
+    SELECT
+      tm.id, tm.name, tm.role, tm.email, tm.avatar_color,
+      COUNT(t.id) as total_active,
+      SUM(CASE WHEN t.priority = 'urgent' THEN 1 ELSE 0 END) as urgent_count,
+      SUM(CASE WHEN t.priority = 'high' THEN 1 ELSE 0 END) as high_count,
+      SUM(CASE WHEN t.priority = 'medium' THEN 1 ELSE 0 END) as medium_count,
+      SUM(CASE WHEN t.priority = 'low' THEN 1 ELSE 0 END) as low_count
+    FROM team_members tm
+    LEFT JOIN tasks t ON t.assignee_id = tm.id AND t.status != 'done'
+    GROUP BY tm.id
+    ORDER BY tm.id
+  `).all();
+  res.json(members);
+});
+
 // GET /api/team/:id — single team member
 router.get('/:id', (req, res) => {
   const db = getDb();
